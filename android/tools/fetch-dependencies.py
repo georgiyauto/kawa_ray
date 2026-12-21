@@ -24,7 +24,7 @@ with fetch(native["url"], native["sha256"]) as archive:
     destination.write_bytes(archive.read(native["member"]))
 
 data = lock["dataArchive"]
-with fetch(data["url"], "d004c39288ce9ada487c6f398c7c545f7d749e44bdfdd59dbc9f865afba4e1ad") as archive:
+with fetch(data["url"], data["sha256"]) as archive:
     for name, item in lock["data"].items():
         content = archive.read(item["member"])
         if hashlib.sha256(content).hexdigest() != item["sha256"]:

@@ -117,6 +117,94 @@ pub fn resolve_server(host: &str) -> Result<IpAddr> {
     Err(last.unwrap_or_else(|| anyhow::anyhow!("cannot resolve {host}")))
 }
 
+fn quiet_log(config: &mut Value) {
+    if !config["log"].is_object() {
+        config["log"] = json!({});
+    }
+    config["log"]["access"] = json!("none");
+    let level = config["log"]["loglevel"].as_str().unwrap_or("warning");
+    if matches!(level, "debug" | "info") {
+        config["log"]["loglevel"] = json!("warning");
+    }
+}
+
+/// Fallback DNS servers used when a config has none (e.g. share links) or
+/// only local/loopback entries. Pure IP DoH requires no OS DNS lookup and goes
+/// through xray's own routing instead of the TUN's OS resolver.
+const FALLBACK_DNS_SERVERS: &[&str] = &["https://1.1.1.1/dns-query", "https://9.9.9.9/dns-query"];
+
+/// Prevents xray's internal DNS from ever calling back into the OS resolver
+/// or raw OS sockets (which point into the TUN and cause a CPU-burning loop
+/// when the proxy is unreachable or `domainStrategy` is `IPIfNonMatch`):
+/// - rewrites `+local` schemes (`https+local://`, `tcp+local://`, `quic+local://`)
+///   to their routed counterparts so they obey `sockopt.interface` and routing;
+/// - drops `localhost` and any loopback IP (`127.0.0.0/8`, `::1`) entries;
+/// - installs [`FALLBACK_DNS_SERVERS`] whenever `dns.servers` is absent or empty.
+fn sanitize_tun_dns(config: &mut Value) {
+    if !config["dns"].is_object() {
+        config["dns"] = json!({});
+    }
+    if let Some(servers) = config["dns"]["servers"].as_array_mut() {
+        for entry in servers.iter_mut() {
+            rewrite_plus_local(entry);
+        }
+        servers.retain(|s| !is_loopback_dns(s));
+        if servers.is_empty() {
+            *servers = FALLBACK_DNS_SERVERS.iter().map(|s| json!(s)).collect();
+        }
+    } else {
+        config["dns"]["servers"] = json!(FALLBACK_DNS_SERVERS);
+    }
+}
+
+fn rewrite_plus_local(entry: &mut Value) {
+    let rewrite = |s: &str| -> Option<String> {
+        let lower = s.to_ascii_lowercase();
+        for (from, to) in [
+            ("https+local://", "https://"),
+            ("tcp+local://", "tcp://"),
+            ("quic+local://", "quic://"),
+        ] {
+            if lower.starts_with(from) {
+                return Some(format!("{to}{}", &s[from.len()..]));
+            }
+        }
+        None
+    };
+    if let Some(s) = entry.as_str().and_then(rewrite) {
+        *entry = json!(s);
+    } else if let Some(s) = entry.get("address").and_then(Value::as_str).and_then(rewrite) {
+        entry["address"] = json!(s);
+    }
+}
+
+fn dns_entry_host(v: &Value) -> Option<&str> {
+    let raw = v.as_str().or_else(|| v.get("address").and_then(Value::as_str))?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let without_scheme = raw.split_once("://").map_or(raw, |(_, rest)| rest);
+    let authority = without_scheme.split('/').next().unwrap_or(without_scheme);
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        rest.split(']').next().unwrap_or(rest)
+    } else if authority.matches(':').count() == 1 {
+        authority.split(':').next().unwrap_or(authority)
+    } else {
+        authority
+    };
+    (!host.is_empty()).then_some(host)
+}
+
+fn is_loopback_dns(v: &Value) -> bool {
+    let Some(host) = dns_entry_host(v) else {
+        return false;
+    };
+    if host.eq_ignore_ascii_case("localhost") {
+        return true;
+    }
+    host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
 pub fn build_with(
     server: &Server,
     iface: &str,
@@ -132,6 +220,8 @@ pub fn build_with(
         None => vec![],
     };
 
+    sanitize_tun_dns(&mut config);
+    quiet_log(&mut config);
     let port = free_port()?;
     let socks = SocketAddr::from(([127, 0, 0, 1], port));
     let user = random_token(16);
@@ -400,4 +490,14 @@ mod tests {
         let all_dead = |h: &str| -> Result<IpAddr> { anyhow::bail!("cannot resolve {h}") };
         assert!(build_with(&server(cfg), "eth0", None, all_dead).is_err());
     }
+}
+
+#[test]
+fn tun_dns_preserves_panel_rules_without_os_loop() {
+    let mut c = json!({"dns":{"servers":["localhost","127.0.0.2","::1",{"address":"https+local://dns.example/query","domains":["example.org"]}]}});
+    sanitize_tun_dns(&mut c);
+    assert_eq!(c["dns"]["servers"],json!([{"address":"https://dns.example/query","domains":["example.org"]}]));
+    c["dns"]["servers"]=json!(["localhost"]);
+    sanitize_tun_dns(&mut c);
+    assert_eq!(c["dns"]["servers"],json!(FALLBACK_DNS_SERVERS));
 }

@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ProfileTest {
+    @Test fun urlSafeSubscriptionAndTunDns() {
+        val body = """{"configs":[{"remarks":"🇪🇪","dns":{"servers":["localhost","[::1]:53",{"address":"https+local://dns.example/query","domains":["test"]}]},"outbounds":[{"protocol":"vless"}]}]}"""
+        val profile = ProfileParser.parse(java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(body.toByteArray())).single()
+        val dns = JsonParser.parseString(RuntimeConfig.build(profile, 5, "/data", false)).asJsonObject["dns"].asJsonObject
+        assertEquals(JsonParser.parseString("""[{"address":"https://dns.example/query","domains":["test"]}]"""),dns["servers"])
+        assertTrue(profile.configJson.contains("localhost"))
+    }
+
     private val full = """{"remarks":"Germany","dns":{"servers":["https://example.test/dns-query"]},"routing":{"balancers":[{"tag":"pool","selector":["p"]}],"rules":[{"inboundTag":["old"],"balancerTag":"pool"}]},"outbounds":[{"tag":"p","protocol":"freedom"}],"inbounds":[{"tag":"old","protocol":"socks"}],"unknown":{"keep":true}}"""
     @Test fun keepsFullConfigAndUnknownFieldsWhenImporting() {
         val profile = ProfileParser.parse(full).single()

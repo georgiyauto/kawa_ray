@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 . packaging/common.sh
+XRAY_VERSION=v26.10.21
 [ "${1:-x64}" = x64 ] || { echo 'Supported Windows package architecture: x64' >&2; exit 1; }
 TARGET=x86_64-pc-windows-msvc
 if [ "${KAWA_SKIP_BUILD:-0}" != 1 ]; then
@@ -14,8 +15,9 @@ fi
 stage=packaging/windows/stage-x64
 [ ! -e "$stage" ] || { echo "Review/remove existing $stage before packaging" >&2; exit 1; }
 mkdir -p "$stage" dist
-fetch_checked "https://github.com/XTLS/Xray-core/releases/download/$XRAY_VERSION/Xray-windows-64.zip" d004c39288ce9ada487c6f398c7c545f7d749e44bdfdd59dbc9f865afba4e1ad packaging/windows/cache/xray-x64.zip
-extract_runtime_zip packaging/windows/cache/xray-x64.zip "$stage" xray.exe geoip.dat geosite.dat wintun.dll LICENSE LICENSE-wintun.txt
+fetch_checked "https://github.com/XTLS/Xray-core/releases/download/$XRAY_VERSION/Xray-windows-64.zip" fc58c39ee2f2717b4c54d28d374362389e5319b20ae44aea76ea45a5243ec827 packaging/windows/cache/xray-x64.zip
+extract_runtime_zip packaging/windows/cache/xray-x64.zip "$stage" xray.exe geoip.dat geosite.dat wintun.dll LICENSE LICENSE-Wintun
+mv "$stage/LICENSE-Wintun" "$stage/LICENSE-wintun.txt"
 mv "$stage/LICENSE" "$stage/LICENSE-xray.txt"
 BIN=${KAWA_WINDOWS_BIN:-target/$TARGET/release}
 install -m755 "$BIN/KawaVPN.exe" "$BIN/KawaVPNHelper.exe" "$stage/"

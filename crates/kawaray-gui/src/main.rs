@@ -139,6 +139,8 @@ struct App {
     /// When the current xray was started (for the periodic Hysteria restart).
     xray_started: Option<std::time::Instant>,
     xray_restarting: bool,
+    /// Last automatic reconnect after the tunnel dropped (sleep, helper restart).
+    auto_recovered: Option<std::time::Instant>,
     /// The server editor's state while it is open.
     editor: Option<editor_ui::Editor>,
     update: support_ui::UpdateState,
@@ -256,6 +258,7 @@ fn main() -> anyhow::Result<()> {
         status_gen: 0,
         xray_started: None,
         xray_restarting: false,
+        auto_recovered: None,
         editor: None,
         update: Default::default(),
     }));
@@ -1619,6 +1622,21 @@ fn start_connect(ui: &AppWindow, app: &Shared) {
 fn connection_failed(ui: &AppWindow, app: &Shared, generation: u64, msg: String) {
     let mut st = app.lock().unwrap();
     if st.conn_gen != generation || !matches!(st.conn_state, ConnState::Connected { .. }) {
+        return;
+    }
+    // The helper drops the session when the app was silent for 30 s, which is
+    // what a laptop waking from sleep looks like. Reconnect once on our own
+    // instead of leaving the user without VPN; a second drop within two
+    // minutes is a real failure and is shown and reported.
+    let recent = st.auto_recovered.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(120));
+    if !recent && server_key(ui, &st).is_some() {
+        st.auto_recovered = Some(std::time::Instant::now());
+        diag::log(format!(
+            "tunnel dropped ({}), reconnecting",
+            if msg.is_empty() { "helper disconnected" } else { msg.as_str() }
+        ));
+        drop(st);
+        switch_connection(ui, app, true);
         return;
     }
     let conn = st.conn.take();

@@ -2,7 +2,7 @@
 
 Native Kotlin / Jetpack Compose application, Android 8/API26 minimum, SDK37,
 arm64-v8a and x86_64. Uses real libXray with its built-in TUN, not a UI shell.
-Android 0.4.31 continues the desktop workflow on a phone: bot login with recovery,
+Android 0.5.5 continues the desktop workflow on a phone: bot login with recovery,
 full JSON subscriptions, grouped servers, favorites, import/share/QR, routing
 rules and application exclusions, custom DNS, cabinet and session statistics.
 The download negotiates the full `/json` endpoint and rejects unsupported-client
@@ -26,7 +26,7 @@ disposable Android15/API35 x86_64 WHPX instrumentation. Final artifact verificat
 and the actual instrumented test results are distributed beside the APK.
 Physical ARM devices and other API versions remain untested. iOS and 32-bit
 Android are outside this release. Desktop and Android have independent versions;
-desktop remains 0.4.27. Compilation alone does not establish device coverage.
+desktop is 0.5.5. Compilation alone does not establish device coverage.
 
 ## Build from a clean source archive
 
@@ -48,7 +48,7 @@ the corresponding source and copy legal notices to assets:
 
 ```sh
 cd ..
-python3 tools/make-source-archive.py --version 0.4.31 --output android/app/src/main/assets/source.zip
+python3 tools/make-source-archive.py --version 0.5.5 --output android/app/src/main/assets/source.zip
 cd android
 ```
 

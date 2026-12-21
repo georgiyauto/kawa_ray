@@ -9,5 +9,17 @@
     "base_revision": "1928e17ffa828968d614c36eb7ae2f2a36829353",
     "license": "MIT",
     "local_modifications": "2026-10-23: directional per-session IP counters before TCP NAT reinjection; original MIT license preserved"
+  },
+  "kawa_release": {
+    "version": "0.5.5",
+    "previous": "0.4.40",
+    "selective_port": "a5210988765aca73ab9ef3e81e2b913f2fa3ba41",
+    "components": [
+      "Windows link import and Xray configuration",
+      "balancer display",
+      "TUN DNS handling"
+    ],
+    "windows_xray": "26.10.21",
+    "android_libxray": "26.10.21"
   }
 }

@@ -57,6 +57,7 @@ object RuntimeConfig {
             routing.add("rules", rules)
         }
         MobileRouting.apply(root, options)
+        if (options.dns.isBlank()) normalizeTunDns(root)
         if (trafficStats) {
             require(probe != null)
             root.add("stats", root["stats"]?.takeIf { it.isJsonObject } ?: JsonObject())
@@ -75,5 +76,34 @@ object RuntimeConfig {
             })
         }
         return root.toString()
+    }
+
+    private fun normalizeTunDns(root: JsonObject) {
+        val dns = root["dns"]?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: JsonObject().also { root.add("dns", it) }
+        val servers = JsonArray()
+        dns["servers"]?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { entry ->
+            val obj = entry.takeIf { it.isJsonObject }?.asJsonObject
+            val address = (obj?.get("address") ?: entry).takeIf { it.isJsonPrimitive }?.asString
+            if (address == null) { servers.add(entry); return@forEach }
+            val fixed = address.replaceFirst(Regex("(?i)^(https|tcp|quic)\\+local://"), "$1://")
+            val authority = fixed.substringAfter("://").substringBefore('/')
+            val host = when {
+                authority.startsWith("[") -> authority.substringAfter("[").substringBefore("]")
+                authority.count { it == ':' } > 1 -> authority
+                else -> authority.substringBefore(':')
+            }
+            if (host.equals("localhost", true) || host == "::1" ||
+                host.matches(Regex("127([.][0-9]{1,3}){3}"))) return@forEach
+            if (obj == null) servers.add(fixed) else {
+                obj.addProperty("address", fixed)
+                servers.add(obj)
+            }
+        }
+        if (servers.size() == 0) {
+            servers.add("https://1.1.1.1/dns-query")
+            servers.add("https://9.9.9.9/dns-query")
+        }
+        dns.add("servers", servers)
     }
 }

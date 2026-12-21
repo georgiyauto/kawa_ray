@@ -34,7 +34,7 @@ LICENSE-EXCEPTION.md. Оригинальный проект: KAWARAY / m-a-prod;
 Оригинал: https://github.com/m-a-prod/DUORAY
 Исходники этой модификации: KawaVPN-0.4.26-source.zip рядом с приложением.
 В архиве самодостаточное дерево KawaVPN-0.4.26 с vendor/KAWATUN; сборка описана в README.md.
-Xray 26.3.27 взят из официального релиза XTLS/Xray-core без изменения.
+Xray 26.10.21 взят из официального релиза XTLS/Xray-core без изменения.
 
 Проверено: модульные тесты клиента и серверной покупки/продления,
 сохранение Windows DPAPI, сборка и запуск интерфейса Windows.

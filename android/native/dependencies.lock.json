@@ -10,15 +10,16 @@
   },
   "data": {
     "geoip.dat": {
-      "sha256": "744c97b74c52bae2ac8664fef6ac481d7765cb8432a0df54f0368a88b9b4a354",
+      "sha256": "cbea6088e0ba9acee4b02f89365338e5f499eb51061e1a0700647da02e91b917",
       "member": "geoip.dat"
     },
     "geosite.dat": {
-      "sha256": "adf92de0cfc70e458b399f04c5f912bf42d115ed7e37281b30e2f1c68605e4e9",
+      "sha256": "ef725a08ba804effd5b5b6e747c8c28eabc54ed068d786d7366d067d2e1a3849",
       "member": "geosite.dat"
     }
   },
   "dataArchive": {
-    "url": "https://github.com/XTLS/Xray-core/releases/download/v26.3.27/Xray-windows-64.zip"
+    "url": "https://github.com/XTLS/Xray-core/releases/download/v26.10.21/Xray-windows-64.zip",
+    "sha256": "fc58c39ee2f2717b4c54d28d374362389e5319b20ae44aea76ea45a5243ec827"
   }
 }

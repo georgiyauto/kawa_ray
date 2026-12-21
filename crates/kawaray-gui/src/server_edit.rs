@@ -71,6 +71,14 @@ pub fn fields(p: &Profile) -> Vec<Field> {
             f.add("cipher", "Шифрование", cipher, &["auto", "aes-128-gcm", "chacha20-poly1305", "none", "zero"], "");
         }
         Protocol::Trojan { password } => f.add("password", "Пароль", password, &[], ""),
+        Protocol::Hysteria2 { auth, obfs_password } => {
+            f.add("auth", "Пароль", auth, &[], "");
+            f.add("obfs_password", "Salamander", obfs_password, &[], "");
+        }
+        Protocol::Socks { user, pass } | Protocol::Http { user, pass } => {
+            f.add("user", "Логин", user, &[], "");
+            f.add("pass", "Пароль", pass, &[], "");
+        }
         Protocol::Shadowsocks { method, password } => {
             f.add(
                 "method",
@@ -131,6 +139,7 @@ pub fn fields(p: &Profile) -> Vec<Field> {
             f.add("sni", "SNI", &s.sni, &[], "по умолчанию — адрес сервера");
             f.add("fingerprint", "Fingerprint", if s.fingerprint.is_empty() { "chrome" } else { &s.fingerprint }, FINGERPRINTS, "");
             f.add("alpn", "ALPN", &s.alpn.join(", "), &[], "h2, http/1.1");
+            f.add("pin", "SHA-256 сертификата", &s.pinned_sha256, &[], "");
             f.add("allow_insecure", "allowInsecure", if s.allow_insecure { "да" } else { "нет" }, &["нет", "да"], "");
         }
         "reality" => {
@@ -160,6 +169,11 @@ pub fn set(p: &mut Profile, key: &str, value: &str) {
         ("alter_id", Protocol::Vmess { alter_id, .. }) => *alter_id = v.parse().unwrap_or(u32::MAX),
         ("cipher", Protocol::Vmess { cipher, .. }) => *cipher = v.into(),
         ("password", Protocol::Trojan { password } | Protocol::Shadowsocks { password, .. }) => *password = v.into(),
+        ("auth", Protocol::Hysteria2 { auth, .. }) => *auth = v.into(),
+        ("obfs_password", Protocol::Hysteria2 { obfs_password, .. }) => *obfs_password = v.into(),
+        ("user", Protocol::Socks { user, .. } | Protocol::Http { user, .. }) => *user = v.into(),
+        ("pass", Protocol::Socks { pass, .. } | Protocol::Http { pass, .. }) => *pass = v.into(),
+        ("pin", _) => s.pinned_sha256 = v.replace(':', "").to_ascii_lowercase(),
         ("method", Protocol::Shadowsocks { method, .. }) => *method = v.into(),
         ("network", _) => s.network = v.into(),
         ("host", _) => s.host = v.into(),
@@ -191,6 +205,7 @@ pub fn validate(p: &Profile) -> Result<(), (&'static str, &'static str)> {
         return Err(("port", "Порт — число от 1 до 65535"));
     }
     match &p.protocol {
+        Protocol::Hysteria2 { auth, .. } if auth.is_empty() => return Err(("auth", "Укажите пароль")),
         Protocol::Vless { id, .. } | Protocol::Vmess { id, .. } if id.is_empty() => {
             return Err(("id", "Укажите UUID"));
         }
@@ -199,6 +214,10 @@ pub fn validate(p: &Profile) -> Result<(), (&'static str, &'static str)> {
             return Err(("password", "Укажите пароль"));
         }
         _ => {}
+    }
+    let pin = &p.stream.pinned_sha256;
+    if !pin.is_empty() && (pin.len()!=64 || !pin.bytes().all(|c| c.is_ascii_hexdigit())) {
+        return Err(("pin", "Нужны 64 шестнадцатеричные цифры"));
     }
     if p.stream.security == "reality" && p.stream.public_key.is_empty() {
         return Err(("public_key", "Для Reality нужен public key"));

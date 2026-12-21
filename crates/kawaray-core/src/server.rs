@@ -63,9 +63,10 @@ impl Server {
                 !p.is_empty() && !SERVICE_PROTOCOLS.contains(&p)
             })
             .collect();
-        let main = proxies
-            .iter()
-            .find(|o| o["tag"].as_str() == Some("proxy"))
+        let balance = crate::balancer::main_balancer(&config);
+        let main = balance.as_ref().and_then(|b| proxies.iter().find(|o| {
+            o["tag"].as_str().is_some_and(|tag| b.members.iter().any(|m| m == tag))
+        })).or_else(|| proxies.iter().find(|o| o["tag"].as_str() == Some("proxy")))
             .or_else(|| proxies.first())?;
 
         let settings = &main["settings"];

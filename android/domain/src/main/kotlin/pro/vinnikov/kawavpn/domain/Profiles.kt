@@ -36,7 +36,9 @@ object ProfileParser {
         var text = input.trim().removePrefix("\uFEFF")
         require(text.isNotEmpty() && !text.startsWith("<")) { "Вместо подписки получена пустая страница или HTML" }
         if (!text.startsWith("{") && !text.startsWith("[") && !text.contains("://")) {
-            text = runCatching { String(Base64.getMimeDecoder().decode(text), Charsets.UTF_8).trim() }
+            text = runCatching { val compact = text.filterNot { it.isWhitespace() }
+                val decoder = if ('-' in compact || '_' in compact) Base64.getUrlDecoder() else Base64.getDecoder()
+                String(decoder.decode(compact), Charsets.UTF_8).trim().removePrefix("\uFEFF").trim() }
                 .getOrElse { throw IllegalArgumentException("Неверный формат подписки") }
         }
         val configs: List<JsonObject> = if (text.startsWith("{") || text.startsWith("[")) {
@@ -48,6 +50,7 @@ object ProfileParser {
                 else -> emptyList()
             }
             elements.filter { it.isJsonObject && it.asJsonObject["outbounds"]?.isJsonArray == true }.map { it.asJsonObject }
+                .filter { obj -> obj["outbounds"].asJsonArray.all { it.isJsonObject && it.asJsonObject["protocol"]?.isJsonPrimitive == true } }
         } else {
             require(text.contains("://")) { "Неверный формат подписки" }
             requireNotNull(convertLinks) { "Для ссылок требуется движок Xray" }.invoke(text)

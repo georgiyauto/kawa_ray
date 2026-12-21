@@ -16,3 +16,5 @@ pub mod xray;
 #[cfg(windows)]
 pub mod windows_trust;
 pub mod unix_trust;
+
+pub mod balancer;

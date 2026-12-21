@@ -205,6 +205,12 @@ fn parse_json(body: &str) -> Result<(Vec<Server>, Vec<String>)> {
     let root: Value = serde_json::from_str(body).context("invalid JSON")?;
     let items = match root {
         Value::Array(a) => a,
+        Value::Object(mut obj) if !obj.contains_key("outbounds") && obj.get("configs").is_some_and(Value::is_array) => {
+            match obj.remove("configs") {
+                Some(Value::Array(items)) => items,
+                _ => bail!("invalid configs array"),
+            }
+        }
         obj @ Value::Object(_) => vec![obj],
         _ => bail!("unexpected JSON"),
     };
@@ -304,9 +310,22 @@ mod tests {
         hysteria2://pw@h.example:443#Three\n";
 
     #[test]
+    fn wrapped_subscription_uses_main_balancer_address() {
+        let config = serde_json::json!({"configs":[{"remarks":"group", "outbounds":[
+            {"protocol":"vless","tag":"other","settings":{"vnext":[{"address":"other.example","port":443}]}},
+            {"protocol":"vless","tag":"rt-1","settings":{"vnext":[{"address":"main.example","port":8443}]}}
+        ],"routing":{"balancers":[{"tag":"main","selector":["rt"]}],
+        "rules":[{"network":"tcp,udp","balancerTag":"main"}]}}]});
+        let (servers, skipped, json) = parse_body(&STANDARD.encode(config.to_string())).unwrap();
+        assert!(json && skipped.is_empty());
+        assert_eq!(servers.len(), 1);
+        assert_eq!((servers[0].address.as_str(), servers[0].port), ("main.example", 8443));
+    }
+
+    #[test]
     fn base64_links() {
         let (s, k, json) = parse_body(&STANDARD.encode(LINKS)).unwrap();
-        assert_eq!((s.len(), k.len(), json), (2, 1, false));
+        assert_eq!((s.len(), k.len(), json), (3, 0, false));
         assert_eq!(s[0].name, "One");
     }
 
@@ -318,7 +337,7 @@ mod tests {
             .chunks(20)
             .map(|c| std::str::from_utf8(c).unwrap().to_string() + "\r\n")
             .collect();
-        assert_eq!(parse_body(&wrapped).unwrap().0.len(), 2);
+        assert_eq!(parse_body(&wrapped).unwrap().0.len(), 3);
     }
 
     #[test]

@@ -55,7 +55,7 @@ def main():
     p.add_argument('--notes', default='Обновление Kawa VPN')
     p.add_argument('--build-id', help='Exact KAWA_BUILD embedded by the artifact build machine')
     p.add_argument('--interface-index', type=int, default=0, help='Windows physical adapter index for SSH while VPN is active')
-    p.add_argument('--ssh-host', default='203.0.113.10', help='Germany update server address')
+    p.add_argument('--ssh-host', default='203.0.113.11', help='Germany update server address')
     p.add_argument('--windows-stage', required=True, help='Exact stage directory packaged in this installer, with trusted Authenticode signatures')
     p.add_argument('--allow-unsigned-publisher', action='store_true', help='Explicit owner approval to publish without Windows publisher signing; Ed25519 verification stays mandatory')
     p.add_argument('--linux-appimage', help='Optional verified Linux x86_64 AppImage of the same version')
